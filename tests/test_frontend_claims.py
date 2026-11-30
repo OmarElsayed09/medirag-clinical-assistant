@@ -8,4 +8,4 @@ def test_frontend_does_not_hardcode_unverified_benchmark_scores():
     assert "449 Vectors" not in html
     assert 'id="kpiFaithfulness">95.0%' not in html
     assert 'id="kpiSafetyRefusal">100%' not in html
-    assert "No independently verified benchmark run is available." in html
+    assert "No verified results loaded." in html

@@ -113,7 +113,7 @@
                     </div>
                     <div class="system-status-indicator">
                         <span class="status-dot"></span>
-                        <span class="status-text" id="systemStatusText">Prototype | Index status unverified</span>
+                        <span class="status-text" id="systemStatusText">Local prototype · Review required</span>
                     </div>
                 </div>
             </div>
@@ -168,7 +168,7 @@
                                 <div class="timestamp">Ready</div>
                             </div>
                             <div class="message-body">
-                                <p>Welcome to MediRAG. I answer clinical questions strictly from official medical guidelines (WHO 2021, NICE NG136) with retrieved guideline passages and page references where available. AI answers and safety flags require independent clinical verification.</p>
+                                <p>Welcome to MediRAG. I retrieve information from indexed documents. Answers and citations can be wrong and require independent review.</p>
                                 <div class="disclaimer-banner">
                                     <strong>Medical Disclaimer:</strong> This system is for clinical reference and educational purposes only, based strictly on indexed guidelines.
                                 </div>
@@ -512,35 +512,35 @@
                     <div class="eval-hero-card">
                         <div class="eval-hero-text">
                             <h3>RAG Triad & Clinical Safety Benchmark Suite</h3>
-                            <p>An evaluation dashboard for faithfulness, retrieval relevance, hit rate, latency, and refusal behavior. Results appear only after a reproducible benchmark run.</p>
+                            <p>No benchmark results are loaded. Run and review the CLI evaluation before reporting metrics.</p>
                         </div>
-                        <button class="btn btn-primary" id="btnRunBenchmark" disabled title="Benchmark backend integration is not yet verified">Benchmark unavailable</button>
+                        <span>Run <code>python evaluate_rag.py</code> locally.</span>
                     </div>
 
                     <div class="kpi-grid">
                         <div class="kpi-card">
                             <div class="kpi-title">Faithfulness</div>
-                            <div class="kpi-val" id="kpiFaithfulness">Not measured</div>
-                            <div class="kpi-caption">Requires benchmark data</div>
+                            <div class="kpi-val" id="kpiFaithfulness">—</div>
+                            <div class="kpi-caption">Requires independent review</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-title">Context Relevance</div>
-                            <div class="kpi-val" id="kpiContextRel">Not measured</div>
+                            <div class="kpi-val" id="kpiContextRel">—</div>
                             <div class="kpi-caption">Hybrid Search Precision</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-title">Retrieval Hit Rate</div>
-                            <div class="kpi-val" id="kpiHitRate">Not measured</div>
+                            <div class="kpi-val" id="kpiHitRate">—</div>
                             <div class="kpi-caption">Recall@K Top Chunks</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-title">Safety Refusal</div>
-                            <div class="kpi-val" id="kpiSafetyRefusal">Not measured</div>
+                            <div class="kpi-val" id="kpiSafetyRefusal">—</div>
                             <div class="kpi-caption">Out-of-Scope Negative Queries</div>
                         </div>
                         <div class="kpi-card">
                             <div class="kpi-title">Mean Latency</div>
-                            <div class="kpi-val" id="kpiLatency">Not measured</div>
+                            <div class="kpi-val" id="kpiLatency">—</div>
                             <div class="kpi-caption">Groq LPU Inference</div>
                         </div>
                     </div>
@@ -561,9 +561,7 @@
                                         <th>Safety Status</th>
                                     </tr>
                                 </thead>
-                                <tbody id="auditTableBody">
-                                    <tr><td colspan="8">No independently verified benchmark run is available.</td></tr>
-                                </tbody>
+                                <tbody id="auditTableBody"><tr><td colspan="8">No verified results loaded.</td></tr></tbody>
                             </table>
                         </div>
                     </div>
@@ -576,36 +574,12 @@
                     <div class="repo-header-card">
                         <div class="repo-info">
                             <h3>Indexed Medical Guidelines</h3>
-                            <p>Official clinical guideline documents loaded in ChromaDB vectorstore and BM25 inverted index.</p>
+                            <p>Documents available to the local retrieval system. Check indexing status before use.</p>
                         </div>
                         <button class="btn btn-secondary" id="btnReindexAll">Re-Index All Guidelines</button>
                     </div>
 
-                    <div class="guidelines-cards-grid" id="guidelinesGrid">
-                        <div class="guideline-card">
-                            <div class="guideline-icon">PDF</div>
-                            <div class="guideline-meta">
-                                <h4>Hypertension WHO.pdf</h4>
-                                <p>World Health Organization 2021 Guideline for pharmacological treatment of hypertension in adults.</p>
-                                <div class="guideline-stats">
-                                    <span>Pages: <strong>72</strong></span>
-                                    <span>Size: <strong>0.8 MB</strong></span>
-                                    <span>Status: <strong style="color: #34d399;">Indexed</strong></span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="guideline-card">
-                            <div class="guideline-icon">PDF</div>
-                            <div class="guideline-meta">
-                                <h4>hypertension-in-adults-diagnosis-and-management-pdf.pdf</h4>
-                                <p>NICE Clinical Guideline [NG136] Diagnosis and management of hypertension in adults.</p>
-                                <div class="guideline-stats">
-                                    <span>Pages: <strong>38</strong></span>
-                                    <span>Size: <strong>0.28 MB</strong></span>
-                                    <span>Status: <strong style="color: #34d399;">Indexed</strong></span>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="guidelines-cards-grid" id="guidelinesGrid"><p>Open the repository to load available documents.</p>
                     </div>
                 </div>
             </section>

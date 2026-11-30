@@ -12,9 +12,18 @@ Tests:
 
 import pytest
 from fastapi.testclient import TestClient
+import api
 from api import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolate_repository(monkeypatch, tmp_path):
+    """Health/list tests must never initialize or inspect the user's index."""
+    monkeypatch.setattr(api, 'DATA_DIR', tmp_path)
+    monkeypatch.setattr(api, 'get_vectorstore_count', lambda: 0)
+    monkeypatch.setattr(api, 'get_indexed_documents_summary', lambda _: [])
 
 
 class TestHealthAndStatusAPI:
@@ -136,3 +145,23 @@ class TestDocumentRepositoryAPI:
         data = response.json()
         assert "total_files" in data
         assert "documents" in data
+
+
+def test_browser_cross_origin_requests_are_restricted():
+    headers = {"Origin": "https://untrusted.example", "Access-Control-Request-Method": "POST"}
+    response = client.options("/tools/bp-stage", headers=headers)
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+    headers["Origin"] = "http://localhost:8000"
+    response = client.options("/tools/bp-stage", headers=headers)
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8000"
+
+
+@pytest.mark.parametrize('payload', [
+    {'question': 'x' * 4001},
+    {'question': 'Sample question', 'chat_history': [{'role': 'system', 'content': 'example'}]},
+    {'question': 'Sample question', 'chat_history': [{'role': 'user', 'content': 'example'}] * 21},
+])
+def test_query_rejects_oversized_or_invalid_history(payload):
+    assert client.post('/query', json=payload).status_code == 422

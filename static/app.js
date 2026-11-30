@@ -54,15 +54,15 @@ document.addEventListener('DOMContentLoaded', () => {
         drawerContent.innerHTML = `
             <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;">
                 <span style="display:block; font-size: 0.75rem; color: #94a3b8;">DOCUMENT SOURCE</span>
-                <strong style="color: #38bdf8; font-size: 0.95rem;">${source}</strong>
-                <div style="margin-top: 6px; font-family: monospace; font-size: 0.8rem; color: #cbd5e1;">Page: ${page}</div>
+                <strong style="color: #38bdf8; font-size: 0.95rem;">${escapeHtml(source)}</strong>
+                <div style="margin-top: 6px; font-family: monospace; font-size: 0.8rem; color: #cbd5e1;">Page: ${escapeHtml(page)}</div>
             </div>
             <h4 style="color: #f1f5f9; font-size: 0.88rem; margin-bottom: 8px;">Extracted Guideline Evidence Snippet:</h4>
             <div style="background: #060b17; border: 1px solid rgba(255, 255, 255, 0.08); padding: 14px; border-radius: 8px; font-size: 0.88rem; color: #e2e8f0; line-height: 1.6; border-left: 3px solid #0ea5e9;">
-                "${snippet}"
+                "${escapeHtml(snippet)}"
             </div>
             <div style="margin-top: 18px; font-size: 0.78rem; color: #64748b;">
-                Verified under strict closed-domain zero-hallucination constraint.
+                Check this excerpt against the original document; citations do not verify claims.
             </div>
         `;
         citationDrawer.classList.add('open');
@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="timestamp">Ready</div>
                     </div>
                     <div class="message-body">
-                        <p>Welcome to MediRAG. I answer clinical questions strictly from official medical guidelines (WHO 2021, NICE NG136) with zero hallucination and verifiable page-level citations.</p>
+                        <p>Welcome to MediRAG. I retrieve information from indexed documents. Answers and citations can be wrong and require independent review.</p>
                         <div class="disclaimer-banner">
                             <strong>Medical Disclaimer:</strong> This system is for clinical reference and educational purposes only, based strictly on indexed guidelines.
                         </div>
@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 report += "---\n\n";
             });
-            report += "Medical Disclaimer: This information is synthesized from official clinical guidelines for reference purposes only.\n";
+            report += "Medical Disclaimer: Educational prototype output; review all claims and citations independently. Do not use for patient care.\n";
 
             const blob = new Blob([report], { type: 'text/markdown' });
             const url = URL.createObjectURL(blob);
@@ -160,21 +160,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const div = document.createElement('div');
         div.className = 'message-card assistant';
 
-        let citationsHtml = '';
-        if (data.citations && data.citations.length > 0) {
-            citationsHtml = '<div class="citations-block">';
-            data.citations.forEach((c, idx) => {
-                const safeSource = escapeHtml(c.source);
-                const safeSnippet = escapeHtml(c.snippet.replace(/"/g, '&quot;'));
-                citationsHtml += `
-                    <button class="citation-pill-btn" onclick="openCitationDrawer('${safeSource}', '${c.page}', '${safeSnippet}')">
-                        Ref ${idx + 1}: ${safeSource} (p.${c.page})
-                    </button>
-                `;
-            });
-            citationsHtml += '</div>';
-        }
-
         const formattedAnswer = formatMarkdownText(data.answer);
 
         div.innerHTML = `
@@ -185,14 +170,23 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="message-body">
                 ${formattedAnswer}
-                ${citationsHtml}
+                <div class="citations-block"></div>
             </div>
             <div class="message-telemetry">
-                <span class="telemetry-chip">Latency: ${data.latency_seconds || '0.7'}s</span>
-                <span class="telemetry-chip">${data.grounding_status || 'Strictly Grounded'}</span>
+                <span class="telemetry-chip">Latency: ${escapeHtml(data.latency_seconds ?? '—')}s</span>
+                <span class="telemetry-chip">${escapeHtml(data.grounding_status || 'Review required')}</span>
                 <span class="telemetry-chip">Citations: ${data.citations ? data.citations.length : 0}</span>
             </div>
         `;
+        const citationsBlock = div.querySelector('.citations-block');
+        (data.citations || []).forEach((citation, index) => {
+            const button = document.createElement('button');
+            button.className = 'citation-pill-btn';
+            button.type = 'button';
+            button.textContent = `Ref ${index + 1}: ${citation.source} (p.${citation.page})`;
+            button.addEventListener('click', () => window.openCitationDrawer(citation.source, citation.page, citation.snippet));
+            citationsBlock.appendChild(button);
+        });
         messagesContainer.appendChild(div);
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
@@ -383,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             <div style="margin-top: 16px;">
                 <button class="btn btn-primary" style="width: 100%; font-weight: 700; padding: 10px;" id="btnDownloadCasePdf">
-                    📥 Download Official Clinical SOAP Report (PDF)
+                    📥 Download Draft SOAP Report (PDF)
                 </button>
             </div>
         `;

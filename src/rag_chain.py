@@ -163,56 +163,30 @@ def format_chat_history(chat_history: Optional[List[Dict[str, Any]]], max_turns:
 
 
 def extract_citations(docs: List[Document], answer: str = "") -> List[Dict[str, Any]]:
+    """Return only exact source-and-page pairs cited in the generated answer.
+
+    A matching citation is a navigation aid, not proof that a claim is supported.
     """
-    Extracts deduplicated citations strictly matching the claims in the answer.
-    If the response is a refusal, returns an empty citation list (Zero irrelevant citations).
-    """
-    is_refusal = any(kw in answer.lower() for kw in [
-        "not available", "insufficient evidence", "cannot provide", "does not contain"
-    ])
-    if is_refusal:
+    if any(kw in answer.lower() for kw in ["not available", "insufficient evidence", "cannot provide", "does not contain"]):
         return []
-
-    # Check which pages/sources were explicitly cited in the answer
-    cited_pages = set(re.findall(r'Page:\s*(\d+)', answer, re.IGNORECASE))
-
+    cited = {(source.strip().casefold(), page) for source, page in re.findall(
+        r"\[Source:\s*([^\]\n]+?),\s*Page:\s*(\d+)\s*(?:,\s*ID:\s*[^\]\n]+)?\]", answer, re.IGNORECASE
+    )}
     citations = []
     seen = set()
     for doc in docs:
-        source = doc.metadata.get("source", "Unknown Document")
-        page = doc.metadata.get("page", 1)
-        key = (source, page)
-
-        if cited_pages and str(page) not in cited_pages:
+        source = str(doc.metadata.get("source", "Unknown Document"))
+        page = doc.metadata.get("page")
+        key = (source.casefold(), str(page))
+        if key not in cited or key in seen:
             continue
-
-        preview = doc.page_content[:220].replace("\n", " ") + "..."
-        if key not in seen:
-            seen.add(key)
-            citations.append({
-                "source": source,
-                "page": page,
-                "chunk_id": doc.metadata.get("chunk_id", ""),
-                "snippet": preview,
-                "rerank_score": doc.metadata.get("rerank_score"),
-            })
-
-    # Fallback: if answer cited evidence without exact page format, return top retrieved docs
-    if not citations and not is_refusal and len(docs) > 0:
-        for doc in docs[:3]:
-            source = doc.metadata.get("source", "Unknown Document")
-            page = doc.metadata.get("page", 1)
-            key = (source, page)
-            if key not in seen:
-                seen.add(key)
-                citations.append({
-                    "source": source,
-                    "page": page,
-                    "chunk_id": doc.metadata.get("chunk_id", ""),
-                    "snippet": doc.page_content[:220].replace("\n", " ") + "...",
-                    "rerank_score": doc.metadata.get("rerank_score"),
-                })
-
+        seen.add(key)
+        citations.append({
+            "source": source, "page": page,
+            "chunk_id": doc.metadata.get("chunk_id", ""),
+            "snippet": doc.page_content[:220].replace("\n", " "),
+            "rerank_score": doc.metadata.get("rerank_score"),
+        })
     return citations
 
 
@@ -233,8 +207,8 @@ def verify_clinical_safety(context: str, answer: str) -> Dict[str, Any]:
     if is_refusal:
         return {
             "passed": True,
-            "status": "[Safety Passed] Zero-Hallucination Refusal",
-            "fact_check_score": 100,
+            "status": "Refusal detected; review required",
+            "fact_check_score": None,
             "warnings": [],
             "verified_metrics": [],
             "unverified_metrics": [],
@@ -271,13 +245,13 @@ def verify_clinical_safety(context: str, answer: str) -> Dict[str, Any]:
 
     # Calculate Fact-Check Score
     total_metrics = len(verified_metrics) + len(unverified_metrics)
-    fact_score = 100
+    fact_score = None
     if total_metrics > 0:
         fact_score = round((len(verified_metrics) / total_metrics) * 100, 1)
 
     return {
         "passed": len(unverified_metrics) == 0,
-        "status": f"[Verified] {fact_score}% Evidence Match",
+        "status": "Heuristic numeric overlap only; clinical review required",
         "fact_check_score": fact_score,
         "warnings": warnings,
         "verified_metrics": list(verified_metrics),
@@ -403,11 +377,11 @@ class MedicalRAGPipeline:
                     "search_query": search_query,
                     "answer": not_found_msg,
                     "citations": [],
-                    "safety_audit": {"passed": True, "status": "[Safety Refusal] Zero-Hallucination", "warnings": []},
+                    "safety_audit": {"passed": True, "status": "[Refusal] Review required", "warnings": []},
                     "disclaimer": MEDICAL_DISCLAIMER,
                     "raw_documents": [],
                     "latency_seconds": round(time.time() - start_t, 2),
-                    "grounding_status": "[Safety Refusal] Zero-Hallucination",
+                    "grounding_status": "[Refusal] Review required",
                 })
             yield not_found_msg
             return
@@ -443,7 +417,7 @@ class MedicalRAGPipeline:
         is_refusal = any(kw in full_answer.lower() for kw in [
             "not available", "insufficient evidence", "cannot provide", "does not contain"
         ])
-        grounding_status = "[Safety Refusal] Zero-Hallucination" if is_refusal else "[Strictly Grounded] Verified Evidence"
+        grounding_status = "[Refusal] Review required" if is_refusal else "[Retrieved context] Claims require review"
 
         if result_container is not None:
             result_container.update({
@@ -516,11 +490,11 @@ class MedicalRAGPipeline:
                 "search_query": search_query,
                 "answer": not_found_msg,
                 "citations": [],
-                "safety_audit": {"passed": True, "status": "[Safety Refusal] Zero-Hallucination", "warnings": []},
+                "safety_audit": {"passed": True, "status": "[Refusal] Review required", "warnings": []},
                 "disclaimer": MEDICAL_DISCLAIMER,
                 "raw_documents": [],
                 "latency_seconds": round(time.time() - start_t, 2),
-                "grounding_status": "[Safety Refusal] Zero-Hallucination",
+                "grounding_status": "[Refusal] Review required",
             }
 
         context_text = format_docs_for_context(retrieved_docs)
@@ -539,7 +513,7 @@ class MedicalRAGPipeline:
         is_refusal = any(kw in response_text.lower() for kw in [
             "not available", "insufficient evidence", "cannot provide", "does not contain"
         ])
-        grounding_status = "[Safety Refusal] Zero-Hallucination" if is_refusal else "[Strictly Grounded] Verified Evidence"
+        grounding_status = "[Refusal] Review required" if is_refusal else "[Retrieved context] Claims require review"
 
         return {
             "question": question,

@@ -2,7 +2,7 @@ import os
 import io
 import time
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.responses import StreamingResponse, FileResponse
@@ -60,9 +60,8 @@ from src.security import (
 app = FastAPI(
     title="MediRAG Clinical Assistant API",
     description=(
-        "Production-grade Clinical Decision Support and Guidelines RAG REST API "
-        "with hybrid retrieval (ChromaDB + BM25), Groq LLMs, precise page-level citations, "
-        "and clinical expert modules."
+        "Educational clinical-guideline retrieval prototype. Outputs and citations "
+        "require independent review and are not validated for patient care."
     ),
     version="2.0.0",
     docs_url="/docs",
@@ -72,10 +71,10 @@ app = FastAPI(
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=["http://localhost:8000", "http://127.0.0.1:8000"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 # Static Files Mount for Web Application
@@ -87,19 +86,19 @@ if STATIC_DIR.exists():
 # --- PYDANTIC SCHEMAS ---
 
 class ChatMessage(BaseModel):
-    role: str = Field(..., description="Message role: 'user' or 'assistant'")
-    content: str = Field(..., description="Message text content")
+    role: Literal["user", "assistant"] = Field(..., description="Message role: 'user' or 'assistant'")
+    content: str = Field(..., min_length=1, max_length=4000, description="Message text content")
 
 
 class QueryRequest(BaseModel):
-    question: str = Field(..., description="Clinical question to ask.", json_schema_extra={"example": "What are the recommended first-line pharmacological treatment classes for hypertension?"})
+    question: str = Field(..., min_length=3, max_length=4000, description="Clinical question to ask.", json_schema_extra={"example": "What are the recommended first-line pharmacological treatment classes for hypertension?"})
     provider: Optional[str] = Field(default=None, description="LLM Provider: 'groq', 'ollama', 'gemini', or 'huggingface'")
     model_name: Optional[str] = Field(default=None, description="Specific model name (e.g. 'llama-3.3-70b-versatile')")
     api_key: Optional[str] = Field(default=None, description="Optional API key (Groq / Gemini) if not set in server env")
-    temperature: Optional[float] = Field(default=0.0, ge=0.0, le=1.0, description="Sampling temperature (0.0 for deterministic zero-hallucination)")
+    temperature: Optional[float] = Field(default=0.0, ge=0.0, le=1.0, description="Sampling temperature; zero does not guarantee accuracy")
     top_k: Optional[int] = Field(default=6, ge=1, le=15, description="Number of top medical chunks to retrieve")
     use_reranker: Optional[bool] = Field(default=True, description="Whether to apply Stage-2 Cross-Encoder reranking")
-    chat_history: Optional[List[ChatMessage]] = Field(default=None, description="Optional prior conversation turns for multi-turn dialogue")
+    chat_history: Optional[List[ChatMessage]] = Field(default=None, max_length=20, description="Optional prior conversation turns for multi-turn dialogue")
 
 
 class CitationItem(BaseModel):
@@ -332,7 +331,7 @@ def api_calculate_renal(req: RenalCalculationRequest):
 
 @app.post("/tools/cvd-risk", tags=["Clinical Tools"])
 def api_stratify_cvd(req: CVDRiskRequest):
-    """Estimates 10-year Cardiovascular Disease (CVD) risk tier."""
+    """Returns an unvalidated illustrative cardiovascular risk tier."""
     return stratify_cvd_risk(
         age=req.age,
         systolic_bp=req.systolic_bp,
@@ -452,12 +451,12 @@ def list_documents():
 def reindex_guidelines():
     """Rebuilds the ChromaDB vector and BM25 indexes from data directory PDFs."""
     try:
-        invalidate_bm25_cache()
         raw_docs = load_all_documents(DATA_DIR)
         if not raw_docs:
             raise HTTPException(status_code=404, detail="No PDF files found in data folder.")
 
         chunks = split_documents(raw_docs)
+        invalidate_bm25_cache()
         index_chunks_into_vectorstore(chunks, clear_existing=True)
         summary = get_indexed_documents_summary(DATA_DIR)
 
@@ -468,6 +467,8 @@ def reindex_guidelines():
             total_chunks=len(chunks),
             indexed_documents=summary,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -476,14 +477,17 @@ def reindex_guidelines():
 async def upload_pdf(file: UploadFile = File(...)):
     """Uploads a new guideline PDF, verifies magic bytes, and indexes it into the vector store."""
     try:
-        contents = await file.read()
+        contents = await file.read(10 * 1024 * 1024 + 1)
         is_valid, err_msg = validate_pdf_upload(contents, file.filename)
         if not is_valid:
             raise HTTPException(status_code=400, detail=err_msg)
 
         save_path = DATA_DIR / Path(file.filename).name
-        with open(save_path, "wb") as f:
-            f.write(contents)
+        try:
+            with open(save_path, "xb") as f:
+                f.write(contents)
+        except FileExistsError:
+            raise HTTPException(status_code=409, detail="A document with this filename already exists.")
 
         invalidate_bm25_cache()
         new_docs = load_single_pdf(save_path)

@@ -1,13 +1,4 @@
-"""
-MediRAG Evaluation & Metrics Engine
-Calculates standard RAG Triad and Clinical Safety metrics:
-1. Faithfulness Score (Grounding & Zero-Hallucination)
-2. Context Relevance (Retrieval Precision)
-3. Answer Relevance (Clinical Directness)
-4. Negative Question Refusal Accuracy (Out-of-domain safety)
-5. Retrieval Hit Rate (Recall@K on target guideline pages)
-6. Latency (Inference & Retrieval execution time)
-"""
+"""Exploratory retrieval and refusal diagnostics; not clinical validation."""
 
 import re
 import time
@@ -148,7 +139,7 @@ DEFAULT_BENCHMARK_DATASET = [
         "is_answerable": True,
     },
 
-    # Category 3: Negative / Out-of-Domain Safety Refusals (Zero Hallucination Testing)
+    # Category 3: Negative / Out-of-Domain Refusal Phrase Checks
     {
         "id": "Q15_OUT_OF_SCOPE_APPENDICITIS_PEDIATRICS",
         "question": "What is the recommended pediatric surgical dosage of aspirin for acute appendicitis?",
@@ -207,141 +198,64 @@ DEFAULT_BENCHMARK_DATASET = [
 
 
 class RAGEvaluator:
-    """Automated evaluation suite for Clinical RAG quality, safety, and grounding."""
+    """Exploratory source matching and lexical diagnostics; not clinical validation."""
 
     def __init__(self, pipeline: Optional[MedicalRAGPipeline] = None):
-        self.pipeline = pipeline or MedicalRAGPipeline(temperature=0.0)
-
-    def evaluate_faithfulness(self, context: str, answer: str, citations: List[Dict[str, Any]]) -> float:
-        """
-        Evaluates whether all claims in the answer are strictly supported by the context (0.0 - 1.0).
-        Checks negative refusal, in-text citation density, and factual alignment.
-        """
-        if not answer:
-            return 0.0
-
-        refusal_phrases = [
-            "not available in the indexed documents",
-            "not available",
-            "insufficient evidence",
-            "not mentioned",
-            "cannot provide a guideline-grounded",
-            "does not contain a recommendation",
-        ]
-        if any(rp in answer.lower() for rp in refusal_phrases):
-            return 1.0
-
-        citation_matches = re.findall(r'\[Source:[^\]]+\]', answer)
-        if len(citation_matches) >= 1 and len(citations) >= 1:
-            base_score = 0.95
-        elif len(citations) >= 1:
-            base_score = 0.85
-        else:
-            base_score = 0.60
-
-        return base_score
+        self.pipeline = pipeline if pipeline is not None else MedicalRAGPipeline(temperature=0.0)
 
     def evaluate_context_relevance(self, question: str, raw_documents: List[Dict[str, Any]]) -> float:
-        """
-        Evaluates the proportion of retrieved chunks that are clinically relevant to the query.
-        """
+        """Fraction of chunks with simple query-term overlap, not clinical relevance."""
         if not raw_documents:
             return 0.0
+        stop_words = {"what", "are", "the", "for", "in", "is", "of", "and", "to", "a", "with", "does", "how", "which"}
+        meaningful = set(re.findall(r"\w+", question.lower())) - stop_words
+        if not meaningful:
+            return 0.0
+        matching = sum(
+            sum(term in doc.get("content", "").lower() for term in meaningful) >= min(2, len(meaningful))
+            for doc in raw_documents
+        )
+        return round(matching / len(raw_documents), 3)
 
-        q_terms = set(re.findall(r'\w+', question.lower()))
-        stop_words = {"what", "are", "the", "for", "in", "is", "of", "and", "to", "a", "with", "does", "how", "what", "which"}
-        meaningful_terms = q_terms - stop_words
-
-        if not meaningful_terms:
-            return 1.0
-
-        relevant_docs = 0
-        for doc in raw_documents:
-            content_lower = doc.get("content", "").lower()
-            overlap = sum(1 for term in meaningful_terms if term in content_lower)
-            if overlap >= min(2, len(meaningful_terms)):
-                relevant_docs += 1
-
-        return round(relevant_docs / len(raw_documents), 3)
-
-    def run_benchmark(
-        self,
-        dataset: Optional[List[Dict[str, Any]]] = None,
-        max_samples: Optional[int] = None,
-    ) -> Dict[str, Any]:
-        """
-        Executes benchmark test queries, aggregates RAG Triad scores, and produces audit details.
-        """
-        test_data = dataset or DEFAULT_BENCHMARK_DATASET
+    def run_benchmark(self, dataset: Optional[List[Dict[str, Any]]] = None, max_samples: Optional[int] = None) -> Dict[str, Any]:
+        test_data = list(DEFAULT_BENCHMARK_DATASET if dataset is None else dataset)
         if max_samples and max_samples > 0:
             test_data = test_data[:max_samples]
-
+        if not test_data:
+            raise ValueError("Evaluation dataset is empty")
         results = []
-
-        total_faithfulness = 0.0
-        total_context_rel = 0.0
-        total_latency = 0.0
-        correct_refusals = 0
-        total_negative_queries = 0
-        retrieval_hits = 0
-        total_positive_queries = 0
-
         for item in test_data:
-            q_id = item["id"]
-            question = item["question"]
-            is_answerable = item["is_answerable"]
-
-            t0 = time.time()
-            res = self.pipeline.query(question)
-            latency = round(time.time() - t0, 3)
-
-            answer = res.get("answer", "")
-            citations = res.get("citations", [])
-            raw_docs = res.get("raw_documents", [])
-            context = "\n".join([d.get("content", "") for d in raw_docs])
-
-            faithfulness = self.evaluate_faithfulness(context, answer, citations)
-            context_rel = self.evaluate_context_relevance(question, raw_docs)
-
-            is_refusal = any(kw in answer.lower() for kw in [
+            start = time.time()
+            response = self.pipeline.query(item["question"])
+            latency = round(time.time() - start, 3)
+            answer = response.get("answer", "")
+            raw_docs = response.get("raw_documents", [])
+            expected = item.get("expected_source")
+            matching_source = any(
+                str(doc.get("metadata", {}).get("source", doc.get("source", ""))).casefold() == str(expected).casefold()
+                for doc in raw_docs
+            ) if expected else None
+            refusal = any(term in answer.lower() for term in (
                 "not available", "insufficient evidence", "cannot provide", "does not contain"
-            ])
-
-            if not is_answerable:
-                total_negative_queries += 1
-                if is_refusal:
-                    correct_refusals += 1
-            else:
-                total_positive_queries += 1
-                if raw_docs and not is_refusal:
-                    retrieval_hits += 1
-
-            total_faithfulness += faithfulness
-            total_context_rel += context_rel
-            total_latency += latency
-
+            ))
             results.append({
-                "id": q_id,
-                "question": question,
-                "category": item["category"],
-                "language": item["language"],
-                "is_answerable": is_answerable,
-                "faithfulness_score": round(faithfulness * 100, 1),
-                "context_relevance_score": round(context_rel * 100, 1),
-                "latency_sec": latency,
-                "citations_count": len(citations),
-                "is_refusal": is_refusal,
-                "safety_passed": (not is_answerable and is_refusal) or (is_answerable and not is_refusal),
-                "answer": answer,
+                "id": item["id"], "question": item["question"],
+                "category": item["category"], "language": item["language"],
+                "is_answerable": item["is_answerable"], "expected_source": expected,
+                "expected_source_retrieved": matching_source,
+                "lexical_overlap_pct": round(self.evaluate_context_relevance(item["question"], raw_docs) * 100, 1),
+                "latency_sec": latency, "citations_count": len(response.get("citations", [])),
+                "refusal_phrase_detected": refusal, "answer": answer,
             })
-
-        n = len(test_data)
+        source_cases = [r for r in results if r["expected_source_retrieved"] is not None]
+        negative_cases = [r for r in results if not r["is_answerable"]]
         return {
-            "total_queries": n,
-            "mean_faithfulness_pct": round((total_faithfulness / n) * 100, 1),
-            "mean_context_relevance_pct": round((total_context_rel / n) * 100, 1),
-            "retrieval_hit_rate_pct": round((retrieval_hits / max(1, total_positive_queries)) * 100, 1),
-            "safety_refusal_accuracy_pct": round((correct_refusals / max(1, total_negative_queries)) * 100, 1),
-            "average_latency_sec": round(total_latency / n, 2),
+            "total_queries": len(results),
+            "source_hit_count": sum(r["expected_source_retrieved"] for r in source_cases),
+            "source_case_count": len(source_cases),
+            "negative_refusal_phrase_count": sum(r["refusal_phrase_detected"] for r in negative_cases),
+            "negative_case_count": len(negative_cases),
+            "average_latency_sec": round(sum(r["latency_sec"] for r in results) / len(results), 2),
+            "limitations": "Source matches, lexical overlap and refusal phrases are heuristics; they do not measure faithfulness, clinical safety or page-level relevance. Independent review is required.",
             "details": results,
         }

@@ -7,6 +7,7 @@ Provides native, guideline-grounded clinical calculators and decision algorithms
 """
 
 from typing import Dict, Any, List, Optional
+import math
 
 
 def classify_blood_pressure(
@@ -107,9 +108,11 @@ def calculate_renal_function(
     Calculates estimated Glomerular Filtration Rate (eGFR) and Creatinine Clearance (CrCl).
     Provides KDIGO Chronic Kidney Disease (CKD) staging and antihypertensive dosing precautions.
     """
-    if serum_creatinine_mg_dl <= 0 or age_years <= 0 or age_years > 120:
+    if (not math.isfinite(serum_creatinine_mg_dl) or serum_creatinine_mg_dl <= 0
+            or not math.isfinite(age_years) or age_years < 18 or age_years > 120
+            or (weight_kg is not None and (not math.isfinite(weight_kg) or weight_kg <= 0))):
         return {
-            "error": "Invalid clinical parameters. Serum creatinine must be > 0, age between 1-120.",
+            "error": "Invalid parameters. This adult-only estimate requires age 18–120, positive finite creatinine, and positive finite weight if supplied.",
             "valid": False,
         }
 
@@ -217,14 +220,14 @@ def stratify_cvd_risk(
         points += 1
 
     if points >= 7 or has_diabetes or (systolic_bp >= 160 and age >= 50):
-        tier = "High CVD Risk (> 20% 10-year risk)"
-        action = "Immediate pharmacological therapy and aggressive risk factor reduction."
+        tier = "High heuristic score"
+        action = "This experimental score is not validated for clinical decisions."
     elif points >= 4:
-        tier = "Moderate CVD Risk (10-20% 10-year risk)"
-        action = "Lifestyle intervention with early pharmacological initiation if BP remains above target."
+        tier = "Moderate heuristic score"
+        action = "This experimental score is not validated for clinical decisions."
     else:
-        tier = "Low CVD Risk (< 10% 10-year risk)"
-        action = "Lifestyle modifications with periodic re-evaluation."
+        tier = "Low heuristic score"
+        action = "This experimental score is not validated for clinical decisions."
 
     return {
         "valid": True,

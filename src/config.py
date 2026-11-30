@@ -7,8 +7,8 @@ load_dotenv()
 
 # Base filesystem directories
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-CHROMA_DIR = BASE_DIR / "chroma_db"
+DATA_DIR = Path(os.getenv("MEDIRAG_DATA_DIR", str(BASE_DIR / "data")))
+CHROMA_DIR = Path(os.getenv("MEDIRAG_CHROMA_DIR", str(BASE_DIR / "chroma_db")))
 
 # Ensure directories exist
 DATA_DIR.mkdir(parents=True, exist_ok=True)

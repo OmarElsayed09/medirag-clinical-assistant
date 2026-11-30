@@ -1,4 +1,5 @@
 import os
+import html
 import time
 import uuid
 import streamlit as st
@@ -683,9 +684,9 @@ with tab_chat:
         st.markdown("""
         <div class="hero-wrapper">
             <div class="hero-monogram">M</div>
-            <div class="hero-heading">Clinical Decision Support System</div>
+            <div class="hero-heading">Clinical Guidelines Retrieval Prototype</div>
             <p class="hero-sub">
-                Zero-hallucination medical AI grounded exclusively in official WHO and NICE guidelines with verified page citations and continuous multi-turn memory.
+                Educational document retrieval prototype. Answers and citations may be wrong and require independent review; do not use for patient care.
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -722,18 +723,18 @@ with tab_chat:
                     st.markdown(f"""
                     <div class="telemetry-row">
                         <span class="telemetry-chip">Latency: {m.get('latency', '0.0')}s</span>
-                        <span class="telemetry-chip">{m.get('status', 'Strictly Grounded')}</span>
+                        <span class="telemetry-chip">{html.escape(str(m.get('status', 'Review required')))}</span>
                         <span class="telemetry-chip">Citations: {m.get('citations_count', 0)}</span>
                     </div>
                     """, unsafe_allow_html=True)
 
                 if "citations" in msg and msg["citations"]:
-                    with st.expander(f"Verified Page Citations ({len(msg['citations'])})", expanded=False):
+                    with st.expander(f"Page Citations — Review Required ({len(msg['citations'])})", expanded=False):
                         for idx, c in enumerate(msg["citations"], 1):
                             st.markdown(f"""
                             <div class="citation-wrapper">
-                                <span class="citation-source-tag">Reference {idx}: {c['source']} (Page {c['page']})</span>
-                                <p style="color: #cbd5e1; font-style: italic; margin: 4px 0 0 0; font-size: 0.88rem;">"{c['snippet']}"</p>
+                                <span class="citation-source-tag">Reference {idx}: {html.escape(str(c['source']))} (Page {html.escape(str(c['page']))})</span>
+                                <p style="color: #cbd5e1; font-style: italic; margin: 4px 0 0 0; font-size: 0.88rem;">"{html.escape(str(c['snippet']))}"</p>
                             </div>
                             """, unsafe_allow_html=True)
 
@@ -780,12 +781,12 @@ with tab_chat:
                 """, unsafe_allow_html=True)
 
                 if citations:
-                    with st.expander(f"Verified Page Citations ({len(citations)})", expanded=True):
+                    with st.expander(f"Page Citations — Review Required ({len(citations)})", expanded=True):
                         for idx, c in enumerate(citations, 1):
                             st.markdown(f"""
                             <div class="citation-wrapper">
-                                <span class="citation-source-tag">Reference {idx}: {c['source']} (Page {c['page']})</span>
-                                <p style="color: #cbd5e1; font-style: italic; margin: 4px 0 0 0; font-size: 0.88rem;">"{c['snippet']}"</p>
+                                <span class="citation-source-tag">Reference {idx}: {html.escape(str(c['source']))} (Page {html.escape(str(c['page']))})</span>
+                                <p style="color: #cbd5e1; font-style: italic; margin: 4px 0 0 0; font-size: 0.88rem;">"{html.escape(str(c['snippet']))}"</p>
                             </div>
                             """, unsafe_allow_html=True)
 
@@ -942,7 +943,7 @@ with tab_case:
 
             st.markdown("<div style='margin-top: 14px;'></div>", unsafe_allow_html=True)
             st.download_button(
-                label="Download Official Clinical SOAP Report (PDF)",
+                label="Download Draft SOAP Report (PDF)",
                 data=pdf_data,
                 file_name=f"Clinical_SOAP_Report_Age{p_age}_{p_sex}.pdf",
                 mime="application/pdf",
@@ -1050,7 +1051,7 @@ with tab_calc:
     <div class="clinical-card">
         <div class="clinical-card-header">Rapid Clinical Decision Calculators</div>
         <p style="color: #94a3b8; font-size: 0.88rem; margin: 0;">
-            Evidence-based algorithmic calculations for Blood Pressure Staging, CKD-EPI 2021 eGFR, Cockcroft-Gault CrCl, and 10-year CVD Risk.
+            Evidence-based algorithmic calculations for Blood Pressure Staging, CKD-EPI 2021 eGFR, Cockcroft-Gault CrCl, and an unvalidated illustrative cardiovascular risk tier.
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -1095,7 +1096,7 @@ with tab_calc:
 
     # 3. CVD Calculator
     with calc_cvd_col:
-        st.markdown("<p style='font-weight:700; color:#38bdf8;'>3. 10-Yr CVD Risk Tier</p>", unsafe_allow_html=True)
+        st.markdown("<p style='font-weight:700; color:#38bdf8;'>3. Illustrative CVD Risk Tier</p>", unsafe_allow_html=True)
         c_cvd_age = st.number_input("Age", 20, 100, 58, key="c_cvd_age")
         c_cvd_sbp = st.number_input("Systolic BP", 80, 260, 145, key="c_cvd_sbp")
         c_cvd_smoke = st.checkbox("Smoker", value=True, key="c_cvd_smoke")
@@ -1225,41 +1226,11 @@ with tab_patient:
 # TAB 7: 📊 RAG BENCHMARK & EVALUATION SUITE
 # =============================================================================
 with tab_eval:
-    st.markdown("""
-    <div class="clinical-card">
-        <div class="clinical-card-header">MediRAG Benchmark & RAG Triad Evaluation Suite</div>
-        <p style="color: #94a3b8; font-size: 0.88rem; margin: 0;">
-            Automated quality assurance benchmark measuring Faithfulness, Context Relevance, Hit Rate, Safety Refusal Rate, and Latency.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    if st.button("Run Live RAG Triad Benchmark", type="primary"):
-        with st.spinner("Executing automated test suite against clinical guidelines..."):
-            evaluator = RAGEvaluator()
-            bench_res = evaluator.run_benchmark()
-
-            st.markdown("### Benchmark Scorecards")
-            ev1, ev2, ev3, ev4, ev5 = st.columns(5)
-            with ev1:
-                st.metric("Faithfulness", f"{bench_res.get('faithfulness_score', 0)*100:.1f}%")
-            with ev2:
-                st.metric("Context Relevance", f"{bench_res.get('context_relevance_score', 0)*100:.1f}%")
-            with ev3:
-                st.metric("Recall Hit Rate", f"{bench_res.get('hit_rate', 0)*100:.1f}%")
-            with ev4:
-                st.metric("Safety Refusal", f"{bench_res.get('safety_refusal_rate', 0)*100:.1f}%")
-            with ev5:
-                st.metric("Mean Latency", f"{bench_res.get('mean_latency_seconds', 0):.2f}s")
-
-            st.markdown("#### Test Case Execution Details")
-            for idx, r in enumerate(bench_res.get("detailed_results", []), 1):
-                status_color = "#22c55e" if r.get("status") == "PASS" else "#ef4444"
-                st.markdown(f"""
-                <div class="clinical-card" style="padding:10px 14px; margin-bottom:8px; border-left:3px solid {status_color};">
-                    <div style="font-weight:700; color:#ffffff;">Test {idx}: {r.get('query')}</div>
-                    <p style="color:#94a3b8; font-size:0.8rem; margin:4px 0 0 0;">
-                        Status: <b>{r.get('status')}</b> | Faithfulness: {r.get('faithfulness')} | Chunks: {r.get('retrieved_chunks')} | Latency: {r.get('latency')}s
-                    </p>
-                </div>
-                """, unsafe_allow_html=True)
+    st.info("Exploratory source matching and refusal-phrase checks are not clinical validation. Review every output independently.")
+    if st.button("Run exploratory diagnostics", type="primary"):
+        with st.spinner("Running diagnostic queries..."):
+            bench_res = RAGEvaluator().run_benchmark()
+        st.write(bench_res["limitations"])
+        st.write(f"Expected source found: {bench_res['source_hit_count']}/{bench_res['source_case_count']}")
+        st.write(f"Refusal phrase detected: {bench_res['negative_refusal_phrase_count']}/{bench_res['negative_case_count']} negative cases")
+        st.dataframe(bench_res["details"], use_container_width=True)

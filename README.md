@@ -1,10 +1,20 @@
 > **Safety and evaluation notice:** This is a research/portfolio prototype, **not a medical device or validated clinical decision-support service**. Generated answers, page citations, drug interactions, calculators, and emergency flags must be independently checked by qualified clinicians against current source guidelines. A temperature of zero does **not** guarantee accuracy or eliminate hallucinations. No 100% safety or clinical performance claim is made here.\n\n# MediRAG
 
-## Clinical Guidelines Retrieval-Augmented QA Prototype
+## Clinical Guidelines AI Assistant
 
-MediRAG is a clinical guideline assistant prototype that answers questions using indexed official medical guidelines (e.g., WHO, NICE). It uses Two-Stage Hybrid Search (ChromaDB + BM25 + Cross-Encoder Reranking), uses a low-generation-temperature setting (`temperature=0.0`) to reduce response variability, provides exact page citations, and includes native clinical decision calculators.
+MediRAG is a medical AI assistant designed to answer clinical questions using indexed guidelines (e.g., WHO, NICE). It uses two-stage hybrid search (ChromaDB + BM25 + cross-encoder reranking), provides page citations, and includes clinical decision calculators. Generated answers can still be incorrect or unsupported; check citations against the source guidelines and apply clinical judgment.
+
+This is an educational prototype, not a validated clinical decision system. The CVD score is an unvalidated heuristic, not a 10-year risk estimate; kidney-function calculations are restricted to adults and a single eGFR value does not establish chronic kidney disease. Do not use the output to make patient-care decisions.
 
 ---
+
+## Reviewer walkthrough
+
+1. Start FastAPI with loopback binding using the setup below.
+2. Open Evaluation Suite to inspect the empty state and the command for running local diagnostics.
+3. Run `python -m pytest tests/test_citations.py -q` to check exact source-and-page matching and the local WHO PDF retrieval fixture, when the PDF is available.
+
+**Engineering decision.** The citation parser checks the source and page against retrieved passages before displaying a citation. The assessment still requires checking whether the passage supports the claim. Use educational examples without patient information.
 
 ## Quick Start
 
@@ -36,10 +46,10 @@ GROQ_API_KEY=your_groq_api_key_here
 
 *(Get a free Groq API key from https://console.groq.com/keys)*
 
-### 4. Run the FastAPI Web Application and Modern SPA
+### 4. Run the Web Prototype (FastAPI + SPA)
 
 ```bash
-uvicorn api:app --reload --port 8000
+uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
 > Or double-click **`run_app.bat`** on Windows.  
@@ -58,25 +68,25 @@ streamlit run app.py
 
 ## Key Features
 
-- **Grounding controls:** Attempts to answer using indexed guidelines with source citations; these controls do not eliminate hallucinations or guarantee correct refusals.
-- **Page Citations:** Responses are designed to include source document names and page numbers. Citation accuracy must be independently reviewed.
+- **Grounding:** The assistant is designed to refuse to answer when evidence is absent from the indexed guidelines. A `temperature` of `0.0` does not guarantee factual accuracy or prevent hallucinations.
+- **Page Citations:** The system attempts to include document and page references; their correctness and support for each claim require manual verification.
 - **Two-Stage Hybrid Retrieval:** Dense ChromaDB vectors + Sparse BM25 keyword matching + Cross-Encoder precision reranking (`ms-marco-MiniLM-L-6-v2`).
 - **Clinical Decision Support & Expert Suite:**
   - **Comprehensive Patient Case Analyzer & SOAP Synthesis:** Automated evaluation of vitals, KDIGO renal stages, CVD risks, and guideline-supported SOAP clinical notes.
   - **Drug-Drug Interaction (DDI) & Contraindication Matrix:** Live contraindication surveillance with severity alerts (Dual RAS Blockade, Hyperkalemia, AV block).
-  - **PDF Report Export:** Generates prototype clinical SOAP reports and patient discharge education leaflets in PDF format.
+  - **PDF Export:** Generates draft SOAP reports and patient education leaflets for review; these are not official clinical records.
   - **Blood Pressure Staging:** Evaluates measurements against WHO and ACC/AHA classification criteria.
   - **Renal Function & Drug Dosing Calculator:** CKD-EPI 2021 eGFR and Cockcroft-Gault CrCl calculations with antihypertensive dosing rules.
-  - **Cardiovascular Risk Stratification:** 10-year CVD risk tier estimation.
+  - **Cardiovascular Risk Stratification:** An unvalidated illustrative heuristic, not a calibrated 10-year risk estimate.
   - **Multi-Guideline Consensus Matrix:** Side-by-side comparison across WHO 2021, NICE NG136, and ACC/AHA 2017.
 - **Multi-Turn Clinical Memory:** Conversational query rewriting for contextual follow-up questions.
-- **Security & Guardrails Prototype:**
-  - **Prompt Injection Heuristics:** Attempts to flag suspicious instructions; not a certified or comprehensive defense.
+- **Prototype Security Checks:**
+  - **Prompt injection checks:** Pattern-based detection; bypasses are possible.
   - **Acute Emergency Interception:** Immediate detection and ER redirection for life-threatening clinical red flags (ACS, stroke, anaphylaxis).
-  - **Medical PII/PHI Redaction:** Automatic stripping of patient emails, phones, SSNs, and IDs before LLM synthesis.
+  - **Pattern-based PII Redaction:** Attempts to remove selected identifiers before LLM synthesis; it is incomplete and must not be relied on to protect patient information.
   - **Rate Limiting & File Upload Security:** Sliding window 40 req/min defense, PDF magic byte verification, and path traversal prevention.
-- **Evaluation Dashboard:** Prototype evaluation tools cover faithfulness, context relevance, hit rate, safety refusal behavior, and latency; results require a reviewed benchmark before making performance claims.
-- **Docker Ready:** `Dockerfile` and `docker-compose.yml` support containerized local runs.
+- **Exploratory diagnostics:** Source matching, query-term overlap, refusal-phrase detection, and latency; these do not assess clinical correctness or safety.
+- **Docker Ready:** Complete `Dockerfile` and `docker-compose.yml` for containerized local deployment; production readiness is not established.
 
 ---
 
@@ -85,18 +95,24 @@ streamlit run app.py
 | Rubric Criterion | Implementation & Standards |
 | :--- | :--- |
 | **1. Retrieval Quality** | Hybrid Search (ChromaDB + BM25) with Cross-Encoder precision reranking |
-| **2. Answer Grounding** | Strict closed-domain citations with automated numerical fact checking |
+| **2. Answer Grounding** | Source/page matching and heuristic numeric checks; claims require independent review |
 | **3. System Architecture** | Modular `src/` pipeline + 7-Tab Streamlit UI + FastAPI REST backend |
-| **4. Evaluation & Metrics** | Automated RAG Triad Suite measuring Faithfulness, Context Relevance, Recall, Latency |
-| **5. Clinical Safety** | Out-of-scope refusal behavior and contraindication alerts are implemented; no clinician-reviewed safety-refusal rate has been established |
+| **4. Evaluation & Metrics** | Exploratory source and lexical checks; independent clinical assessment required |
+| **5. Clinical Safety** | Refusal and contraindication checks are implemented; no universal safety rate is established |
 | **6. Clinical Tools** | Integrated BP staging, eGFR renal dosing calculator, CVD risk scoring, DDI Matrix |
-| **7. Containerized Prototype** | Docker containerization, SSE streaming endpoints, in-memory PDF export |
+| **7. Deployment Components** | Docker configuration, SSE streaming endpoints, in-memory PDF export; production readiness is not established |
 
 ### Run Benchmark via CLI
 
 ```bash
 python evaluate_rag.py
 ```
+
+Offline clinical-tool and security unit checks: `python -m pytest tests/test_clinical_tools.py tests/test_security.py -q` (29 passed in the available audit environment). These tests do not validate clinical safety, retrieval quality, the UI, or model-provider behavior.
+
+Another 11 offline tests passed for retrieval helpers, PDF generation, and upload/reindex safeguards using locally available dependencies. They use temporary cache and document paths. The API has no user authentication; keep it on a trusted local machine, and back up the document index before invoking reindex. Uploads reject existing filenames instead of overwriting them.
+
+The HTTP API suite also passed 11 tests with the document repository and vector-store count mocked. It exercises health, calculator, expert and PDF endpoints, not live retrieval or an LLM provider. FastAPI/Starlette and LangChain emitted deprecation warnings.
 
 ---
 
@@ -109,7 +125,7 @@ medirag/
 │   ├── config.py          # App settings and environment variables
 │   ├── clinical_tools.py  # BP staging, eGFR, and CVD risk calculators
 │   ├── clinical_expert.py # Case analyzer, DDI matrix, patient leaflet generator
-│   ├── pdf_generator.py   # PDF generation for SOAP notes and patient leaflets
+│   ├── pdf_generator.py   # Draft PDF generation (SOAP & leaflets)
 │   ├── document_loader.py # PDF extraction and cleaning
 │   ├── text_splitter.py   # Medical chunking with boundary preservation
 │   ├── embeddings.py      # HuggingFace normalized embeddings
@@ -141,6 +157,24 @@ medirag/
 
 This tool is for educational and reference purposes only, based strictly on indexed medical guidelines. It is not intended as formal medical advice or a substitute for professional clinical judgment.
 
-## Screenshot
+Browser cross-origin access is restricted to the local application origins by default; this is not authentication and does not make the API safe for public exposure. Do not enter real patient information.
 
-![MediRAG educational prototype interface](docs/screenshot.png)
+The original evaluator assigned fixed faithfulness values from citation presence; that is not a valid faithfulness measure. It has been replaced by source-match counts, lexical-overlap diagnostics and refusal-phrase counts. None establish clinical accuracy, page relevance or safety. A local smoke test read the bundled WHO PDF, ran BM25 retrieval and checked that a source/page citation matches the retrieved metadata. This is not an independent clinical evaluation. API data and index directories can be isolated with `MEDIRAG_DATA_DIR` and `MEDIRAG_CHROMA_DIR`.
+
+The full local pytest suite passed 56 tests (including isolated HTTP tests, evaluator and source/page citation tests, and a local PDF retrieval smoke test). Citation matches are navigational references and do not validate the generated claims. In a browser session with empty temporary data and index directories, the evaluation screen showed no fabricated scores. Full provider-backed medical answers remain unverified.
+
+## Interface screenshot
+
+The interface was captured with empty temporary storage; no patient data or model answer is shown.
+
+![MediRAG interface with an empty temporary document library](screenshots/local-empty-workspace.jpg)
+
+
+The query API limits questions to 4,000 characters and history to 20 messages
+of up to 4,000 characters each. History accepts only user and assistant roles.
+
+MediRAG uses the standalone LangChain Ollama integration for local generation.
+A smoke run with qwen2.5:3b and local WHO PDF passages generated a response but
+gave an incorrect title and malformed page reference. The citation parser
+discarded the malformed reference. With an empty evidence fixture, the pipeline
+abstained without citations. This run did not assess clinical answer quality.

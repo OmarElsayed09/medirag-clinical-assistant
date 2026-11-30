@@ -19,7 +19,8 @@ from src.retriever import (
     rerank_documents,
 )
 from src.document_loader import clean_medical_text
-from src.config import DATA_DIR, BM25_CACHE_PATH
+from src.config import DATA_DIR
+import src.retriever as retriever
 
 
 class TestDocumentCleaning:
@@ -48,19 +49,21 @@ class TestBM25Persistence:
         assert hash1 == hash2
         assert len(hash1) == 64
 
-    def test_bm25_disk_caching_lifecycle(self):
+    def test_bm25_disk_caching_lifecycle(self, tmp_path, monkeypatch):
+        cache_path = tmp_path / 'bm25_index.pkl'
+        monkeypatch.setattr(retriever, 'BM25_CACHE_PATH', cache_path)
         test_chunks = [
             Document(page_content="Lisinopril is an ACE inhibitor for hypertension.", metadata={"source": "test.pdf", "page": 1}),
             Document(page_content="Amlodipine is a calcium channel blocker.", metadata={"source": "test.pdf", "page": 2}),
         ]
         # Invalidate first
         invalidate_bm25_cache()
-        assert not BM25_CACHE_PATH.exists()
+        assert not cache_path.exists()
 
         # Build and cache
         bm25 = _get_or_create_bm25(chunks=test_chunks, top_k=2)
         assert bm25 is not None
-        assert BM25_CACHE_PATH.exists()
+        assert cache_path.exists()
 
         # Retrieve
         results = bm25.invoke("Lisinopril")
@@ -69,7 +72,7 @@ class TestBM25Persistence:
 
         # Clean up
         invalidate_bm25_cache()
-        assert not BM25_CACHE_PATH.exists()
+        assert not cache_path.exists()
 
 
 class TestRerankerDeduplication:

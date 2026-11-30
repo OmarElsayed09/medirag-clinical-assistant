@@ -68,7 +68,7 @@ def get_llm(
         return primary_llm.with_fallbacks(fallbacks)
 
     elif provider == "ollama":
-        from langchain_community.chat_models import ChatOllama
+        from langchain_ollama import ChatOllama
         active_model = model_name or OLLAMA_MODEL or "llama3.2:3b"
         return ChatOllama(
             base_url=OLLAMA_BASE_URL,

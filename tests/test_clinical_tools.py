@@ -79,6 +79,10 @@ class TestRenalFunctionCalculator:
         assert result["valid"] is False
         assert "error" in result
 
+    def test_rejects_pediatric_and_nonfinite_inputs(self):
+        for creatinine, age, weight in [(1.0, 12, None), (float('nan'), 40, None), (1.0, 40, float('inf'))]:
+            assert calculate_renal_function(creatinine, age, False, weight)["valid"] is False
+
 
 class TestCVDRiskStratification:
     def test_high_risk_diabetic_patient(self):
@@ -91,3 +95,5 @@ class TestCVDRiskStratification:
         result = stratify_cvd_risk(age=30, systolic_bp=125, is_smoker=False, has_diabetes=False)
         assert result["valid"] is True
         assert "Low" in result["risk_tier"]
+        assert "%" not in result["risk_tier"]
+        assert "not validated" in result["clinical_action"]
