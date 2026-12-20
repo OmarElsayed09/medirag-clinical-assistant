@@ -28,3 +28,13 @@ chroma_db/
 Thumbs.db
 *.log
 .local-ollama-deps/
+
+# Local configuration and generated files
+.env.*
+!.env.example
+*.db
+*.sqlite*
+*.pem
+*.key
+node_modules/
+.next/
