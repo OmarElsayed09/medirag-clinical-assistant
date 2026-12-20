@@ -1,4 +1,6 @@
-> **Safety and evaluation notice:** This is a research/portfolio prototype, **not a medical device or validated clinical decision-support service**. Generated answers, page citations, drug interactions, calculators, and emergency flags must be independently checked by qualified clinicians against current source guidelines. A temperature of zero does **not** guarantee accuracy or eliminate hallucinations. No 100% safety or clinical performance claim is made here.\n\n# MediRAG
+> **Safety and evaluation notice:** This is a research/portfolio prototype, **not a medical device or validated clinical decision-support service**. Generated answers, page citations, drug interactions, calculators, and emergency flags must be independently checked by qualified clinicians against current source guidelines. A temperature of zero does **not** guarantee accuracy or eliminate hallucinations. No 100% safety or clinical performance claim is made here.
+
+# MediRAG
 
 ## Clinical Guidelines AI Assistant
 
@@ -178,3 +180,15 @@ A smoke run with qwen2.5:3b and local WHO PDF passages generated a response but
 gave an incorrect title and malformed page reference. The citation parser
 discarded the malformed reference. With an empty evidence fixture, the pipeline
 abstained without citations. This run did not assess clinical answer quality.
+
+## Review guide — Inspect the source behind a guideline lookup
+
+Use a public guideline and ask for a section heading. Check the page and title manually. Use synthetic prompts only.
+
+Lexical retrieval supplies passages to the answer layer. A matched reference can still support an incorrect claim. Educational prototype only.
+
+**Next experiment** — Add reviewed examples of valid pages paired with unsupported claims.
+
+[Omar Elsayed](https://github.com/OmarElsayed09) · [Portfolio and contact](https://omar-elsayed-portfolio.vercel.app/#contact)
+
+Check the license terms for the code, datasets and models separately before redistribution.
