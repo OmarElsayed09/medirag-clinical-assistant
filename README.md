@@ -10,6 +10,14 @@ This is an educational prototype, not a validated clinical decision system. The 
 
 ---
 
+## Engineering highlights
+
+- **Retrieval:** Dense + BM25 search, cross-encoder reranking and source/page citation parsing.
+- **Application:** FastAPI endpoints, Streamlit interface, draft PDF export, Docker configuration.
+- **Verification:** 56 local pytest checks reported in this README, covering offline helpers, API and citation handling.
+
+The tests do not establish clinical accuracy or safety; no clinician-reviewed validation or production-readiness claim is made.
+
 ## Reviewer walkthrough
 
 1. Start FastAPI with loopback binding using the setup below.
